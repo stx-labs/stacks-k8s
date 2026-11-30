@@ -36,7 +36,7 @@ api-verify:
 
 module-policy-verify:
 	GOWORK=off $(GO) -C tools/module-policy vet ./...
-	GOWORK=off $(GO) -C tools/module-policy test ./...
+	GOWORK=off $(GO) -C tools/module-policy test -count=1 ./...
 	GOWORK=off $(GO) -C tools/module-policy run ./cmd/module-policy-check --module ../../apis/network
 	GOWORK=off $(GO) -C tools/module-policy run ./cmd/module-policy-check --module ../../libs/stacks --portable
 	GOWORK=off $(GO) -C tools/module-policy run ./cmd/module-policy-check --module ../../libs/bitcoin --portable
@@ -164,11 +164,13 @@ verify-local-cluster:
 	GOWORK=off $(GO) -C tools/local-cluster vet ./...
 	GOWORK=off $(GO) -C tools/local-cluster test ./...
 
-# The generator's tests include the drift check for committed skill references.
+# The drift check runs the generator directly: its inputs are outside the module, so a
+# cached test result would not see them change.
 .PHONY: verify-skills
 verify-skills:
 	GOWORK=off $(GO) -C tools/crd-reference vet ./...
 	GOWORK=off $(GO) -C tools/crd-reference test ./...
+	GOWORK=off $(GO) -C tools/crd-reference run . -root ../.. -check
 
 .PHONY: verify-library
 verify-library:

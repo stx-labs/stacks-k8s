@@ -52,15 +52,34 @@ guarantees the new image is used.
 TAG="dev-$(git rev-parse --short HEAD)-$(date +%s)"
 docker build -f operators/network/Dockerfile -t "stacks-network-operator:$TAG" .
 kind load docker-image "stacks-network-operator:$TAG" --name "$STACKS_KIND_CLUSTER"
+```
+
+First install: also pin the observer to the loaded image, since the chart default may
+not exist in kind.
+
+```bash
 helm upgrade --install network charts/stacks-network-operator \
   --kube-context "$STACKS_CONTEXT" -n stacks-network-system --create-namespace \
   --set image.tag="$TAG" --set bitcoinObserverImage="stacks-network-operator:$TAG"
 kubectl --context "$STACKS_CONTEXT" -n stacks-network-system rollout status deploy/network
 ```
 
-Add `--set bitcoinActions.generationEnabled=true` (and `reorganizationEnabled=true`)
-only when bounded Bitcoin actions are needed; see the `stacks-k8s-faults` skill. The
-observability release is covered by the `stacks-k8s-observability` skill.
+Upgrade: change only the controller tag and keep the existing observer pin.
+
+```bash
+helm upgrade network charts/stacks-network-operator \
+  --kube-context "$STACKS_CONTEXT" -n stacks-network-system --reset-then-reuse-values \
+  --set image.tag="$TAG"
+kubectl --context "$STACKS_CONTEXT" -n stacks-network-system rollout status deploy/network
+```
+
+Changing `bitcoinObserverImage` replaces every observed `BitcoinNode` Pod in every
+network. Do it as a deliberate step, only when no running experiment depends on those
+Pods.
+
+Enable bounded Bitcoin actions only after the action chart has installed their CRDs;
+see `references/bitcoin-actions.md` in the `stacks-k8s-faults` skill. The observability
+release is covered by the `stacks-k8s-observability` skill.
 
 **Helm never upgrades CRDs.** After pulling a checkout that changed `charts/*/crds/`,
 apply them before upgrading the release, and review conflicts instead of forcing:

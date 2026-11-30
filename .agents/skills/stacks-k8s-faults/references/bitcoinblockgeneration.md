@@ -28,7 +28,7 @@ Generated from the chart CRD; do not edit.
 | `spec.address` | string | yes | Address receives the regtest coinbase outputs. | length 14–128 |
 | `spec.bitcoinNodeRef` | ref → BitcoinNode | yes | BitcoinNodeRef names one logical BitcoinNode participant in the pinned network. | |
 | `spec.cadence` | object | yes | Cadence controls delays between receipts and subsequent single-block requests. | |
-| `spec.cadence.delaysSeconds` | []integer (int32) | | DelaysSeconds contains count minus one ordered delays; zero adds no intentional wait. | items ≤ 99 |
+| `spec.cadence.delaysSeconds` | []integer (int32) | | DelaysSeconds contains count minus one ordered delays; zero adds no intentional wait. | items ≤ 99; each item 0–60 |
 | `spec.cadence.intervalSeconds` | integer (int32) | | IntervalSeconds is the fixed receipt-relative delay. | 1–60 |
 | `spec.cadence.maxSeconds` | integer (int32) | | MaxSeconds is the inclusive upper uniform bound. | 1–60 |
 | `spec.cadence.minSeconds` | integer (int32) | | MinSeconds is the inclusive lower uniform bound. | 1–60 |

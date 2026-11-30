@@ -73,7 +73,7 @@ func walk(out *flattened, kind, path, parentName string, node schema) {
 			Type:        typeName(child),
 			Required:    required[name],
 			Description: oneLine(child.Description),
-			Constraints: constraints(child),
+			Constraints: append(constraints(child), itemConstraints(child)...),
 		}
 		if embedded, ok := branchKinds[name]; ok && branchParents[parentName] {
 			row.Type = "object"
@@ -192,6 +192,19 @@ func constraints(node schema) []string {
 		out = append(out, "keyed by `"+strings.Join(node.ListMapKeys, "`, `")+"`")
 	} else if node.ListType == "set" {
 		out = append(out, "unique items")
+	}
+	return out
+}
+
+// itemConstraints returns an array's element constraints, labelled to distinguish them from the
+// array's own.
+func itemConstraints(node schema) []string {
+	if node.Type != "array" || node.Items == nil {
+		return nil
+	}
+	out := constraints(*node.Items)
+	for i, constraint := range out {
+		out[i] = "each item " + constraint
 	}
 	return out
 }
