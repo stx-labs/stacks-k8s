@@ -6,13 +6,13 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
 
 func TestMarkdownLinksResolve(t *testing.T) {
 	root := repositoryRoot(t)
-	link := regexp.MustCompile(`\[[^]]+\]\(([^)]+)\)`)
 	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -32,20 +32,46 @@ func TestMarkdownLinksResolve(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		for _, match := range link.FindAllStringSubmatch(string(content), -1) {
-			target := strings.Split(match[1], "#")[0]
+		for _, linkTarget := range markdownLinkTargets(string(content)) {
+			target := strings.Split(linkTarget, "#")[0]
 			if target == "" || strings.Contains(target, "://") || strings.HasPrefix(target, "mailto:") {
 				continue
 			}
 			// #nosec G703 -- Path is derived from repository fixtures or a private test directory, not a remote request.
 			if _, err := os.Stat(filepath.Join(filepath.Dir(path), filepath.FromSlash(target))); err != nil {
-				t.Errorf("%s: unresolved link %q", path, match[1])
+				t.Errorf("%s: unresolved link %q", path, linkTarget)
 			}
 		}
 		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+var (
+	markdownLink = regexp.MustCompile(`\[[^]]+\]\(([^)]+)\)`)
+	codeSpan     = regexp.MustCompile("`[^`\n]+`")
+)
+
+// markdownLinkTargets returns inline link targets. Code spans are literal text, so each is replaced
+// by a nonempty placeholder: link syntax inside one is ignored, while a code-labelled link is kept.
+func markdownLinkTargets(text string) []string {
+	text = codeSpan.ReplaceAllString(text, "code")
+	var targets []string
+	for _, match := range markdownLink.FindAllStringSubmatch(text, -1) {
+		targets = append(targets, match[1])
+	}
+	return targets
+}
+
+func TestMarkdownLinkTargetsKeepsCodeLabelsAndIgnoresCodeSpans(t *testing.T) {
+	text := "See [`stacks-inspect`](missing/README.md) and [docs](docs/README.md), " +
+		"not `[a](literal.md)` or `x[i](j)`."
+	got := markdownLinkTargets(text)
+	want := []string{"missing/README.md", "docs/README.md"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("targets %q, want %q", got, want)
 	}
 }
 
