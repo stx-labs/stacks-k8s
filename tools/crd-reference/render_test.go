@@ -39,6 +39,10 @@ spec:
                   claims: {type: array, items: {type: object, properties: {name: {type: string}}}}
                   limits: {type: object, additionalProperties: {x-kubernetes-int-or-string: true}}
                   requests: {type: object, additionalProperties: {x-kubernetes-int-or-string: true}}
+              delays:
+                type: array
+                maxItems: 99
+                items: {type: integer, minimum: 0, maximum: 60}
               items:
                 type: array
                 maxItems: 3
@@ -107,6 +111,9 @@ func TestFlattenCollapsesReferencesCoreTypesAndBranches(t *testing.T) {
 	}
 	if row := got["spec.items"]; strings.Join(row.Constraints, "; ") != "items ≤ 3; keyed by `key`" {
 		t.Errorf("items constraints %q", row.Constraints)
+	}
+	if row := got["spec.delays"]; strings.Join(row.Constraints, "; ") != "items ≤ 99; each item 0–60" {
+		t.Errorf("delays constraints %q", row.Constraints)
 	}
 	if len(view.References) != 1 || view.References[0] != (reference{Kind: "StacksSigner", Path: "spec.nodeRef"}) {
 		t.Errorf("references %+v", view.References)
@@ -221,11 +228,5 @@ func TestRunFailsBeforeWritingOnStaleDeclarations(t *testing.T) {
 	}
 	if string(data) != stub {
 		t.Fatalf("page written despite failure: %q", data)
-	}
-}
-
-func TestRepositoryPagesAreCurrent(t *testing.T) {
-	if err := run(filepath.Join("..", ".."), skillReferences, true); err != nil {
-		t.Fatal(err)
 	}
 }

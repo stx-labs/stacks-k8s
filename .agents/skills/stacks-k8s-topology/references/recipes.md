@@ -30,9 +30,10 @@ at a 5s cadence. A fault covering a whole prepare phase can halt the chain on a 
 PoX anchor, so lengthen both, or slow the cadence, when experiments need longer fault
 windows. Both are frozen at creation and lengthen initialization.
 
-Nakamoto signing requires 70% of signer weight. With two equal signers, losing either
-one stalls block signing; use three or more stackers if the experiment must tolerate a
-signer loss.
+Nakamoto signing requires 70% of signer weight. Three equal signers cannot lose one
+(66.7% remains). To tolerate one signer loss, use at least four distinct, equally
+weighted signers, each backed by its own stacker, and confirm the reward-set weights;
+extra stackers alone guarantee neither distinct signers nor enough surviving weight.
 
 ## Dedicated signer node
 

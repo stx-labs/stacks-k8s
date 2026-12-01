@@ -22,7 +22,7 @@ Then add the executor permissions on the cluster-wide network operator release (
 `stacks-k8s-cluster` skill):
 
 ```bash
-helm upgrade network charts/stacks-network-operator -n stacks-network-system --reuse-values \
+helm upgrade network charts/stacks-network-operator -n stacks-network-system --reset-then-reuse-values \
   --set bitcoinActions.generationEnabled=true \
   --set bitcoinActions.reorganizationEnabled=true
 ```
