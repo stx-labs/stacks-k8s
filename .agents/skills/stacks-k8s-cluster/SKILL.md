@@ -7,8 +7,8 @@ description: Create, start, stop or destroy the local stacks-k8s kind cluster; b
 
 Run commands from the root of a stacks-k8s checkout at current `main` or a pinned
 release, in its own worktree. The operator renders actor configuration, so an old
-checkout can produce configuration that a newer stacks-core image rejects, which shows
-up only as an opaque `Init:Error`.
+checkout can produce configuration that a newer stacks-core image rejects. The
+participant then reports `WorkloadReady=False` with reason `InvalidConfiguration`.
 
 ## Select the cluster
 
@@ -88,7 +88,8 @@ apply them before upgrading the release, and review conflicts instead of forcing
 kubectl --context "$STACKS_CONTEXT" apply --server-side -f charts/stacks-network-operator/crds/
 ```
 
-The operators serve `v1alpha2` only and never convert older stored resources. See
+The network and action operators serve `v1alpha2` only and never convert older stored
+resources; the observability operator's `NetworkObservation` is `v1alpha1`. See
 `docs/network-operator/migration.md` before replacing an older installation.
 
 ## Check health
@@ -98,7 +99,7 @@ The operators serve `v1alpha2` only and never convert older stored resources. Se
 | Nodes Ready | `kubectl get nodes` |
 | Operator rolled out | `kubectl -n stacks-network-system rollout status deploy/network` |
 | Operator logs | `kubectl -n stacks-network-system logs deploy/network --since=10m` |
-| Served API | `kubectl api-resources --api-group=network.stacks.org` |
+| Served API | `kubectl api-resources \| grep stacks.org` (network operator: `network.`, `bitcoin.` and `stacks.stacks.org`) |
 | Node pressure | `kubectl top nodes`; `docker stats --no-stream` |
 
 ## Troubleshoot
@@ -108,7 +109,7 @@ The operators serve `v1alpha2` only and never convert older stored resources. Se
 | `connection refused` to the API server | Node containers are stopped: `make cluster-start` |
 | `TLS handshake timeout`, very slow `kubectl` | The Docker VM is saturated, usually by an image build. Wait or stop the build; build images with the cluster stopped |
 | Node containers exited 137 | The Docker VM ran out of memory and killed kind. `make cluster-start`, then abandon any network that was initializing |
-| Actor Pods `Init:Error` | The `config-check` init container discards stderr, so its logs are empty. Check that the operator checkout is current for the actor image version |
+| Actor Pods `Init:Error` | Check the participant: `WorkloadReady=False` / `InvalidConfiguration` means the image rejected its rendered configuration. `config-check` logs are suppressed; check that the operator checkout is current for the actor image version |
 | `ErrImageNeverPull`, `ErrImagePull` | The tag was not loaded into kind; load it (see the `stacks-k8s-images` skill) |
 
 After nodes are killed mid-initialization, actor Pods can fail in init and stay held by

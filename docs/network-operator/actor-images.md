@@ -118,7 +118,7 @@ rollouts:
 | `spec.defaults.images.bitcoin` | Default Bitcoin image |
 | `spec.defaults.images.stacksNode` | Default Stacks node image |
 | `spec.defaults.images.stacksSigner` | Default signer image |
-| `spec.participants[*].overrides.image` | One actor instance |
+| `spec.participants[*].overrides.<branch>.image`, e.g. `overrides.stacksNode.image` | One actor instance |
 | Reusable actor definition `spec.image` | Selected instances using that definition |
 
 The heterogeneous participant's `kind` selects the override schema. Preserve its

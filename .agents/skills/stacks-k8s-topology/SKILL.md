@@ -79,7 +79,7 @@ Reapplying a manifest also reapplies `operation`, so a manifest that still says
 | Stake amount, lock cycles | `StacksStacker` spec; applies at next enrollment |
 | Block cadence, targets | `BitcoinBlockProduction` targets/schedule, or a bounded `BitcoinBlockScheduleOverride` |
 | Traffic amount, fee, interval | `StacksTransactionProduction` spec |
-| Suspend or pause one participant | Entry `control.suspended` (actors) or `control.paused` (workers) |
+| Suspend or pause one participant | Entry `control.suspended` (`BitcoinNode`, `StacksNode`, `StacksSigner`) or `control.paused` (`StacksStacker`, `StacksContractSet`, `StacksTransactionProduction`, `BitcoinBlockProduction`); `StacksFaucet` supports neither |
 | Node/key bindings, storage class, placement after a placement error | New participant name |
 | Genesis, epochs, root defaults | New network in a fresh namespace |
 

@@ -53,8 +53,18 @@ func run(root string, skills []skillReference, check bool) error {
 		pages := skillPages{dir: skill.referenceDir(root), sections: map[string]string{}}
 		kinds := map[string]bool{}
 		for _, res := range resources {
-			view := flatten(res.Kind, res.Spec)
-			pages.sections[pageName(res.Kind)] = renderFields(res, view)
+			page := pageName(res.Kind)
+			if _, duplicate := pages.sections[page]; duplicate {
+				return fmt.Errorf(
+					"%s is served in more than one version; versioned reference pages are not supported",
+					res.Kind,
+				)
+			}
+			view, err := flatten(res.Kind, res.Spec)
+			if err != nil {
+				return err
+			}
+			pages.sections[page] = renderFields(res, view)
 			found = append(found, view.References...)
 			kinds[res.Kind] = true
 		}
@@ -97,12 +107,14 @@ func run(root string, skills []skillReference, check bool) error {
 	return nil
 }
 
-// updatePage replaces the marked section of one page, reporting whether its content changed.
+// updatePage replaces the marked section of one page, reporting whether its content changed. Pages
+// are compared with LF line endings, and a changed page is written with LF throughout.
 func updatePage(path, section string, check bool) (bool, error) {
-	current, err := os.ReadFile(path) //nolint:gosec // Paths are generator-owned page names under a skill directory.
+	raw, err := os.ReadFile(path) //nolint:gosec // Paths are generator-owned page names under a skill directory.
 	if err != nil {
 		return false, fmt.Errorf("%s: %w (create it with %s and %s markers)", path, err, beginMarker, endMarker)
 	}
+	current := bytes.ReplaceAll(raw, []byte("\r\n"), []byte("\n"))
 	next, err := replaceSection(current, section)
 	if err != nil {
 		return false, fmt.Errorf("%s: %w", path, err)

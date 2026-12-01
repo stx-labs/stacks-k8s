@@ -406,7 +406,6 @@ func TestFoundationSchemasAndFreeze(t *testing.T) {
 	}
 }
 
-// admitExample strictly creates every object of one public API example and returns their count.
 // verifyExampleResolves drives a paused example root until its complete participant graph resolves.
 func verifyExampleResolves(
 	t *testing.T,
@@ -425,6 +424,7 @@ func verifyExampleResolves(
 	}
 }
 
+// admitExample strictly creates every object of one public API example and returns their count.
 func admitExample(t *testing.T, ctx context.Context, c client.Client, name string) int {
 	t.Helper()
 	path := filepath.Join("..", "..", "..", "..", "docs", "design", "public-api", "examples", name)
