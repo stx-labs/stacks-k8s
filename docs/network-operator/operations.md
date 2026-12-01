@@ -46,10 +46,11 @@ uncertain transaction. Bitcoin ambiguity closes the affected target; it does not
 claim that an interrupted RPC stopped executing. See
 [execution records](bitcoin-production.md#execution-records).
 
-Actor Pods validate their rendered configuration in a `config-check` init container
-that discards the native command's output, so its logs are empty when validation fails.
-A common cause is an operator checkout older than the selected actor image: run the
-operator from current `main` or a release that supports that image.
+Actor Pods validate their rendered configuration in a `config-check` init container.
+A rejection sets the participant's `WorkloadReady=False` with reason
+`InvalidConfiguration`; the native command's output is suppressed, so its logs are
+empty. A common cause is an operator checkout older than the selected actor image: run
+the operator from current `main` or a release that supports that image.
 
 ## Reaching actors
 

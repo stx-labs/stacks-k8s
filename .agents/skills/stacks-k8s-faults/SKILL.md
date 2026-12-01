@@ -38,7 +38,7 @@ the fault ends. That is stacks-core behavior, not an environment failure: avoid 
 unless it is the subject, and report it separately from the effect under test.
 
 - Read the current cycle and blocks until the prepare phase with `stacks-inspect`
-  (`pox.facts`) or a node's `/v2/pox` before applying a fault.
+  (`select(.kind == "pox") | .facts.pox`) or a node's `/v2/pox` before applying a fault.
 - For longer fault windows, create the network with larger `genesis.pox` lengths or a
   slower block cadence. Both are frozen at creation and lengthen initialization.
 

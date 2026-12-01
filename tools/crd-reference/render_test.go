@@ -81,7 +81,10 @@ func loadTestResource(t *testing.T) resource {
 
 func TestFlattenCollapsesReferencesCoreTypesAndBranches(t *testing.T) {
 	res := loadTestResource(t)
-	view := flatten(res.Kind, res.Spec)
+	view, err := flatten(res.Kind, res.Spec)
+	if err != nil {
+		t.Fatal(err)
+	}
 	got := map[string]field{}
 	for _, row := range view.Fields {
 		got[row.Path] = row
@@ -129,7 +132,11 @@ func TestFlattenCollapsesReferencesCoreTypesAndBranches(t *testing.T) {
 
 func TestRenderFieldsEscapesCellsAndNamesTargets(t *testing.T) {
 	res := loadTestResource(t)
-	out := renderFields(res, flatten(res.Kind, res.Spec))
+	view, err := flatten(res.Kind, res.Spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := renderFields(res, view)
 	for _, want := range []string{
 		"| `spec.nodeRef` | ref → StacksNode | | NodeRef selects the node. | |",
 		"| `spec.items[]` | key \\| required | `self.key != ''` |",
@@ -228,5 +235,97 @@ func TestRunFailsBeforeWritingOnStaleDeclarations(t *testing.T) {
 	}
 	if string(data) != stub {
 		t.Fatalf("page written despite failure: %q", data)
+	}
+}
+
+func TestFlattenRejectsShapesItCannotRender(t *testing.T) {
+	object := schema{Type: "object", Properties: map[string]schema{"name": {Type: "string"}}}
+	bounded := schema{Type: "string", MaxLength: new(int64)}
+	for name, value := range map[string]schema{
+		"object map":    {Type: "object", AdditionalProperties: &object},
+		"bounded map":   {Type: "object", AdditionalProperties: &bounded},
+		"nested arrays": {Type: "array", Items: &schema{Type: "array", Items: &object}},
+	} {
+		spec := schema{Properties: map[string]schema{"value": value}}
+		if _, err := flatten("Example", spec); err == nil || !strings.Contains(err.Error(), "spec.value") {
+			t.Errorf("%s accepted: %v", name, err)
+		}
+	}
+	plain := schema{Type: "object", AdditionalProperties: &schema{Type: "string"}}
+	if _, err := flatten("Example", schema{Properties: map[string]schema{"labels": plain}}); err != nil {
+		t.Errorf("plain string map rejected: %v", err)
+	}
+}
+
+func TestRunRejectsKindServedInSeveralVersions(t *testing.T) {
+	root := t.TempDir()
+	crds := filepath.Join(root, "crds")
+	if err := os.MkdirAll(crds, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	twoVersions := strings.Replace(testCRD, "  versions:\n", "  versions:\n  - name: v1alpha1\n    served: true\n"+
+		"    schema: {openAPIV3Schema: {properties: {spec: {type: object}}}}\n", 1)
+	if err := os.WriteFile(filepath.Join(crds, "signer.yaml"), []byte(twoVersions), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	skill := skillReference{Skill: "test", CRDs: []string{"crds"}}
+	if err := run(root, []skillReference{skill}, true); err == nil ||
+		!strings.Contains(err.Error(), "StacksSigner is served in more than one version") {
+		t.Fatalf("expected a version collision, got %v", err)
+	}
+}
+
+// TestBranchKindsMatchParticipantBranches keeps branchKinds equal to the typed branches that the
+// participant APIs declare, so a new participant kind cannot be expanded field by field unnoticed.
+func TestBranchKindsMatchParticipantBranches(t *testing.T) {
+	resources, err := loadResources([]string{filepath.Join("..", "..", "charts", "stacks-network-operator", "crds")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	specs := map[string]schema{}
+	for _, res := range resources {
+		specs[res.Kind] = res.Spec
+	}
+	participant := schema{}
+	if items := specs["StacksNetwork"].Properties["participants"].Items; items != nil {
+		participant = *items
+	}
+	containers := map[string]schema{
+		"StacksNetwork spec.participants[].definition.inline": participant.Properties["definition"].Properties["inline"],
+		"StacksNetwork spec.participants[].overrides":         participant.Properties["overrides"],
+		"StacksNetworkParticipant spec.configuration":         specs["StacksNetworkParticipant"].Properties["configuration"],
+	}
+	want := strings.Join(sortedKeys(branchKinds), ", ")
+	for name, container := range containers {
+		if got := strings.Join(sortedKeys(container.Properties), ", "); got != want {
+			t.Errorf("%s branches %q, branchKinds %q", name, got, want)
+		}
+	}
+	for branch, kind := range branchKinds {
+		if _, ok := specs[kind]; !ok {
+			t.Errorf("branch %s embeds %s, which the network chart does not serve", branch, kind)
+		}
+	}
+}
+
+func TestUpdatePageIgnoresCRLFAndWritesLF(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "page.md")
+	lf := "# Page\n\n" + beginMarker + "\n\nrows\n\n" + endMarker + "\n"
+	crlf := strings.ReplaceAll(lf, "\n", "\r\n")
+	if err := os.WriteFile(path, []byte(crlf), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if changed, err := updatePage(path, "rows\n", true); err != nil || changed {
+		t.Fatalf("CRLF copy of a current page reported stale: changed=%v err=%v", changed, err)
+	}
+	if changed, err := updatePage(path, "new\n", false); err != nil || !changed {
+		t.Fatalf("changed section not written: changed=%v err=%v", changed, err)
+	}
+	data, err := os.ReadFile(path) //nolint:gosec // Test-owned temporary path.
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := strings.Replace(lf, "rows", "new", 1); string(data) != want {
+		t.Fatalf("got %q, want %q", data, want)
 	}
 }

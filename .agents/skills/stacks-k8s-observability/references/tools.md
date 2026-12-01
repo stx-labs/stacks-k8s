@@ -50,8 +50,9 @@ Stacks: tip, PoX and reward-set facts pinned to one `/v2/info` index block.
  "timeoutSeconds": 30, "cycles": [18, 19]}
 ```
 
-Omit `cycles` for the current and next cycle; at most eight. `pox.facts` gives
-`rewardCycle`, `cycleLength` and signed `blocksUntilPrepare`. A reward set reported
+Omit `cycles` for the current and next cycle; at most eight. The `kind: "pox"` record's
+`facts.pox` gives `rewardCycle`, `cycleLength` and signed `blocksUntilPrepare`
+(`jq 'select(.kind == "pox") | .facts.pox'`). A reward set reported
 unavailable is a captured fact; `PoXAnchorBlockRequired` is only the node's report.
 
 Bitcoin: bounded header walks, optionally comparing two tips.

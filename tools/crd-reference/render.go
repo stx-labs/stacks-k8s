@@ -52,15 +52,18 @@ type flattened struct {
 	References []reference
 }
 
-// flatten walks a spec schema depth-first in property order.
-func flatten(kind string, spec schema) flattened {
+// flatten walks a spec schema depth-first in property order. It fails on schema shapes whose nested
+// fields, constraints or rules the reference would otherwise drop.
+func flatten(kind string, spec schema) (flattened, error) {
 	var out flattened
 	out.Rules = appendRules(out.Rules, "spec", spec.Validations)
-	walk(&out, kind, "spec", "", spec)
-	return out
+	if err := walk(&out, kind, "spec", "", spec); err != nil {
+		return flattened{}, fmt.Errorf("%s: %w", kind, err)
+	}
+	return out, nil
 }
 
-func walk(out *flattened, kind, path, parentName string, node schema) {
+func walk(out *flattened, kind, path, parentName string, node schema) error {
 	required := map[string]bool{}
 	for _, name := range node.Required {
 		required[name] = true
@@ -97,10 +100,35 @@ func walk(out *flattened, kind, path, parentName string, node schema) {
 			out.Fields[len(out.Fields)-1].Type = strings.Replace(row.Type, "object", core, 1)
 			continue
 		}
+		if shape := unsupportedShape(element); shape != "" {
+			return fmt.Errorf("%s: %s are not rendered", elementPath, shape)
+		}
 		if len(element.Properties) > 0 {
-			walk(out, kind, elementPath, name, element)
+			if err := walk(out, kind, elementPath, name, element); err != nil {
+				return err
+			}
 		}
 	}
+	return nil
+}
+
+// unsupportedShape names a map or nested-array element whose detail walk would not render.
+func unsupportedShape(element schema) string {
+	switch {
+	case element.AdditionalProperties != nil && hasDetail(*element.AdditionalProperties):
+		return "map values with fields, constraints or rules"
+	case element.Type == "array" && element.Items != nil && hasDetail(*element.Items):
+		return "nested array items with fields, constraints or rules"
+	default:
+		return ""
+	}
+}
+
+// hasDetail reports whether a node carries anything beyond its type name.
+func hasDetail(node schema) bool {
+	return len(node.Properties) > 0 || len(node.Validations) > 0 || len(constraints(node)) > 0 ||
+		(node.Items != nil && hasDetail(*node.Items)) ||
+		(node.AdditionalProperties != nil && hasDetail(*node.AdditionalProperties))
 }
 
 // coreType names embedded core/v1 structures whose upstream documentation is not repeated.
